@@ -108,6 +108,16 @@ figcaption { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
 .math { font-family: var(--f-mono); font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: nowrap; color: var(--ink); }
 a { color: var(--adam); }
 
+body.simple { font-size: 17px; }
+.simple .full-only, body:not(.simple) .simple-only { display: none !important; }
+.simple .controls { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.simple .seg button { font-size: 15px; padding: 7px 12px; }
+.simple .ctl-label { font-size: 14px; }
+.simple .panel-head h3 { font-size: 19px; }
+.peak { font-size: 14px; color: var(--ink-2); }
+.peak b { font-family: var(--f-mono); font-size: 20px; font-weight: 500; color: var(--ink); }
+.mode { margin: 0; }
+.linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ctl); color: var(--ctl-ink); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: 6px; max-width: 260px; font-family: var(--f-body); }
 .tip .num { font-family: var(--f-mono); }
 
@@ -124,11 +134,12 @@ a { color: var(--adam); }
   <header>
     <p class="eyebrow">Wang et al., ICLR 2026 · Section 5 simulation</p>
     <h1>Tail-End Memory Simulator</h1>
-    <p class="lede">A one-layer associative memory learns to map 45 input embeddings to 45 output embeddings. Nine classes get most of the training data. The panels show how well GD, Adam and Muon remember each class once all three have reached the same average loss.</p>
+    <p class="lede simple-only">45 facts, and 9 of them get 80% of the training data. Each bar shows how well one fact is remembered, when GD, Adam and Muon have reached the same average loss. The number on each panel is the largest gap between the best- and worst-remembered fact during training.</p>
+    <p class="lede full-only">A one-layer associative memory learns to map 45 input embeddings to 45 output embeddings. Nine classes get most of the training data. The panels show how well GD, Adam and Muon remember each class once all three have reached the same average loss.</p>
   </header>
 
   <section class="controls" aria-label="Settings">
-    <div class="ctl">
+    <div class="ctl full-only">
       <label class="ctl-label" for="alpha"><span>Class imbalance α</span><span class="num" id="alphaOut">80%</span></label>
       <input type="range" id="alpha" min="20" max="95" step="5" value="80" aria-describedby="alphaHelp">
       <span class="status" id="alphaHelp">Share of examples in the 9 frequent classes</span>
@@ -157,14 +168,14 @@ a { color: var(--adam); }
   </section>
 
   <section class="stage" aria-label="Simulation">
-    <div class="scrub">
+    <div class="scrub full-only">
       <button type="button" class="btn" id="play">Play</button>
       <input type="range" id="progress" min="0" max="1000" value="276" aria-label="Training progress, measured by average loss">
       <div class="readout"><div class="big" id="lossOut">1.00</div><div class="small">average loss</div></div>
     </div>
-    <div class="status" id="status" role="status"></div>
+    <div class="status full-only" id="status" role="status"></div>
 
-    <div class="table-wrap">
+    <div class="table-wrap full-only">
       <table class="summary" aria-label="Summary at the current loss">
         <thead><tr><th scope="col">Optimizer</th><th scope="col">Frequent classes, avg p(correct)</th><th scope="col">Rare classes, avg p(correct)</th><th scope="col">Gap Δ (best − worst class)</th></tr></thead>
         <tbody id="summaryBody"></tbody>
@@ -173,7 +184,7 @@ a { color: var(--adam); }
 
     <div class="panels" id="panels"></div>
 
-    <figure class="chart">
+    <figure class="chart full-only">
       <div class="chart-head">
         <h2>Gap between the best and worst remembered class</h2>
         <div class="legend" id="legend"></div>
@@ -182,14 +193,14 @@ a { color: var(--adam); }
       <figcaption>Δ(W) = largest minus smallest p(correct) across classes. Lower means more balanced. Training moves to the right. Click the chart to jump to that loss.</figcaption>
     </figure>
 
-    <div class="theorem">
+    <div class="theorem full-only">
       <h3>One-step check, Theorem 5.3</h3>
       <p class="status" style="color:var(--ink-2)">From W = 0, take one step with the step size at which the best class first reaches 95%. Probability of the worst class at that point:</p>
       <div class="theorem-row" id="theoremRow"></div>
     </div>
   </section>
 
-  <div class="notes">
+  <div class="notes full-only">
     <section>
       <h2>Things to try</h2>
       <ol>
@@ -215,6 +226,7 @@ a { color: var(--adam); }
       <p>To see the same effect in trained Transformers, try the <a href="qa/">QA demo</a>: a 4.5M-parameter model trained with Adam and one trained with Muon answer questions about rare and frequent people.</p>
     </section>
   </div>
+  <p class="mode"><button type="button" class="linkbtn" id="modeBtn">Show all settings</button></p>
 </main>
 <div class="tip" id="tip" hidden></div>
 
@@ -430,7 +442,7 @@ a { color: var(--adam); }
     for (const o of OPTS) {
       const fig = document.createElement("figure");
       fig.className = "panel";
-      fig.innerHTML = `<div class="panel-head"><h3><span class="sw" style="background:${o.color}"></span>${o.name}</h3><span class="num" id="ph-${o.key}"></span></div>
+      fig.innerHTML = `<div class="panel-head"><h3><span class="sw" style="background:${o.color}"></span>${o.name}</h3><span class="num full-only" id="ph-${o.key}"></span><span class="peak simple-only" id="pk-${o.key}"></span></div>
         <svg id="bars-${o.key}" viewBox="0 0 360 168" role="img" aria-label="${o.name}: probability of the correct answer for each class"></svg>`;
       host.appendChild(fig);
     }
@@ -520,6 +532,7 @@ a { color: var(--adam); }
       const st = stateAt(runs[o.key], Lt), sm = summarize(st.pc, cfg);
       body += `<tr><td><span class="sw" style="background:${o.color}"></span>${o.name}</td><td>${fmt(sm.head)}</td><td>${fmt(sm.tail)}</td><td>${fmt(sm.gap)}</td></tr>`;
       $("ph-" + o.key).textContent = `gap ${fmt(sm.gap)}`;
+      $("pk-" + o.key).innerHTML = `largest gap <b>${fmt(Math.max(...runs[o.key].gap))}</b>`;
       renderBars(o, st.pc, cfg);
     }
     $("summaryBody").innerHTML = body;
@@ -578,6 +591,15 @@ a { color: var(--adam); }
     };
     rafId = requestAnimationFrame(tick);
   });
+
+  // Simple view (default): only what the talk uses. "?full" or the button shows everything.
+  function setMode(simple) {
+    document.body.classList.toggle("simple", simple);
+    $("modeBtn").textContent = simple ? "Show all settings" : "Show the simple view";
+    if (simple && runs) { stop(); setProgress(0.276); }   // back to average loss 1.0
+  }
+  $("modeBtn").addEventListener("click", () => setMode(!document.body.classList.contains("simple")));
+  setMode(!/[?&]full\b/.test(location.search));
 
   $("legend").innerHTML = OPTS.map(o => `<span><i style="background:${o.color}"></i>${o.name}</span>`).join("");
   buildPanels();

@@ -87,6 +87,14 @@ svg text { font-family: var(--f-mono); fill: var(--muted); font-size: 10px; }
 svg .lbl { fill: var(--ink-2); font-family: var(--f-body); font-size: 10.5px; }
 figcaption { font-size: 13px; color: var(--ink-2); }
 .groupline { font-size: 14px; color: var(--ink-2); }
+body.simple { font-size: 17px; }
+.simple .full-only, body:not(.simple) .simple-only { display: none !important; }
+.simple .seg button { font-size: 15px; padding: 7px 12px; }
+.simple table { font-size: 16px; }
+.simple .person .name { font-size: 28px; }
+.simple .groupline { font-size: 16px; color: var(--ink); }
+.mode { margin: 0; }
+.linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .notes { color: var(--ink-2); font-size: 14px; display: grid; gap: 6px; max-width: 75ch; }
 .notes ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 a { color: var(--adam); }
@@ -102,7 +110,7 @@ a { color: var(--adam); }
   </header>
 
   <section class="picker" aria-label="Pick a person">
-    <div class="field">
+    <div class="field full-only">
       <span class="label">Draw a random person from</span>
       <div class="seg" role="group" aria-label="Frequency" id="segGroup">
         <button type="button" id="g-rare" data-v="rare" aria-pressed="true">Rarest group</button>
@@ -110,16 +118,17 @@ a { color: var(--adam); }
         <button type="button" id="g-freq" data-v="freq" aria-pressed="false">Frequent groups</button>
       </div>
     </div>
-    <button type="button" class="btn" id="draw" disabled>Random person</button>
+    <button type="button" class="btn full-only" id="draw" disabled>Random person</button>
     <div class="field">
-      <span class="label">Examples</span>
+      <span class="label">Ask both models about</span>
       <div class="seg" role="group" aria-label="Example people" id="segEx">
+        <button type="button" id="ex-0" data-name="Lowonond Shaistetun Stadoko" aria-pressed="false">Lowonond Shaistetun Stadoko</button>
         <button type="button" id="ex-1" data-name="Trocoumun Gaigith Bawusha" aria-pressed="false">Trocoumun Gaigith Bawusha</button>
         <button type="button" id="ex-2" data-name="Prizios Cheamopear Wiothairin" aria-pressed="false">Prizios Cheamopear Wiothairin</button>
-        <button type="button" id="ex-3" data-name="Shinecioth Drijasand Subeas" aria-pressed="false">Shinecioth Drijasand Subeas</button>
+        <button type="button" class="full-only" id="ex-3" data-name="Shinecioth Drijasand Subeas" aria-pressed="false">Shinecioth Drijasand Subeas</button>
       </div>
     </div>
-    <div class="field">
+    <div class="field full-only">
       <label class="label" for="search">or type a name</label>
       <input type="text" id="search" list="names" placeholder="Loading names…" autocomplete="off" disabled>
       <datalist id="names"></datalist>
@@ -144,7 +153,7 @@ a { color: var(--adam); }
     <p class="groupline" id="groupLine"></p>
   </section>
 
-  <figure class="card" style="margin:0">
+  <figure class="card full-only" style="margin:0">
     <div class="chart-head">
       <h2>First-token accuracy by frequency group, all 4,096 people</h2>
       <div class="legend"><span><i style="background:var(--adam)"></i>Adam</span><span><i style="background:var(--muon)"></i>Muon</span></div>
@@ -153,7 +162,7 @@ a { color: var(--adam); }
     <figcaption id="chartCap">The shaded column is the group of the person above.</figcaption>
   </figure>
 
-  <section class="notes">
+  <section class="notes full-only">
     <h2>About this demo</h2>
     <ul>
       <li>Model: GPT with 4 layers, width 256, 4.5M parameters. Data: 4,096 people in 13 frequency groups; group g has 2<sup>g−1</sup> people, each seen 2<sup>12−g</sup> times per epoch.</li>
@@ -162,6 +171,7 @@ a { color: var(--adam); }
       <li>Code and results: the course repository. Paper: <a href="https://arxiv.org/abs/2509.26030" target="_blank" rel="noopener">arXiv:2509.26030</a>. One-layer simulation: <a href="../">Tail-End Memory Simulator</a>.</li>
     </ul>
   </section>
+  <p class="mode"><button type="button" class="linkbtn" id="modeBtn">Show all settings</button></p>
 </main>
 
 <script src="model.js"></script>
@@ -199,7 +209,7 @@ a { color: var(--adam); }
     current = pid;
     const p = D.people[pid], g = D.group[pid], copies = D.copies[pid];
     $("pname").textContent = p[0];
-    $("pgroup").textContent = `group ${g} · seen ${copies.toLocaleString()} time${copies > 1 ? "s" : ""} per epoch`;
+    $("pgroup").textContent = `group ${g} · seen ${copies === 1 ? "once" : copies.toLocaleString("en-US") + " times"} per epoch`;
     let rows = "", sa = 0, sm = 0;
     D.attrs.forEach((_, a) => {
       const truth = p[a + 1], ra = ask(models.adam, pid, a), rm = ask(models.muon, pid, a);
@@ -218,9 +228,9 @@ a { color: var(--adam); }
     const mean = (k) => (members.reduce((s, i) => s + D.scores[k][i], 0) / members.length).toFixed(2);
     $("groupLine").textContent = members.length === 1
       ? `This person is the only one in group ${g}.`
-      : `Across all ${members.length.toLocaleString()} people in group ${g}: Muon gets more answers right than Adam for ` +
-        `${better.toLocaleString()}, the same number for ${(members.length - better - worse).toLocaleString()}, fewer for ` +
-        `${worse.toLocaleString()}. Average exact answers: Adam ${mean("adam")} / 6, Muon ${mean("muon")} / 6.`;
+      : `Across all ${members.length.toLocaleString("en-US")} people in group ${g}: Muon gets more answers right than Adam for ` +
+        `${pct(better, members.length)} of them, the same number for ${pct(members.length - better - worse, members.length)}, ` +
+        `fewer for ${pct(worse, members.length)}. Average exact answers: Adam ${mean("adam")} / 6, Muon ${mean("muon")} / 6.`;
     drawChart(g);
   }
 
@@ -248,6 +258,8 @@ a { color: var(--adam); }
       (hiGroup !== undefined ? "The shaded column is the group of the person above." : "");
   }
 
+  const pct = (n, total) => `${Math.round(100 * n / total)}% (${n.toLocaleString("en-US")})`;
+
   function draw() {
     const groups = POOLS[pool], all = groups.flatMap((g) => byGroup[g]);
     show(all[Math.floor(Math.random() * all.length)]);
@@ -271,6 +283,14 @@ a { color: var(--adam); }
     else $("status").textContent = "No person with that name. Pick one from the list as you type.";
   });
 
+  // Simple view (default): only what the talk uses. "?full" or the button shows everything.
+  function setMode(simple) {
+    document.body.classList.toggle("simple", simple);
+    $("modeBtn").textContent = simple ? "Show all settings" : "Show the simple view";
+  }
+  $("modeBtn").addEventListener("click", () => setMode(!document.body.classList.contains("simple")));
+  setMode(!/[?&]full\b/.test(location.search));
+
   drawChart();
   setTimeout(() => {          // let the page paint before decoding 23 MB of weights
     try {
@@ -280,8 +300,10 @@ a { color: var(--adam); }
       $("names").innerHTML = D.people.map((p) => `<option value="${p[0]}">`).join("");
       $("search").disabled = false; $("search").placeholder = "e.g. " + D.people[byGroup[M][0]][0];
       $("draw").disabled = false;
-      $("status").textContent = `Models ready in ${Math.round(performance.now() - t0)} ms.`;
-      draw();
+      $("status").textContent = document.body.classList.contains("simple") ? "" :
+        `Models ready in ${Math.round(performance.now() - t0)} ms.`;
+      if (document.body.classList.contains("simple")) show(D.people.findIndex((p) => p[0] === "Lowonond Shaistetun Stadoko"));
+      else draw();
     } catch (e) {
       $("status").textContent = "Could not load the models: " + e.message;
     }
