@@ -93,6 +93,11 @@ body.simple { font-size: 17px; }
 .simple table { font-size: 16px; }
 .simple .person .name { font-size: 28px; }
 .simple .groupline { font-size: 16px; color: var(--ink); }
+.simple .status:empty { display: none; }
+.narration { display: grid; gap: 6px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.nar-step { font-size: 14px; color: var(--muted); }
+.nar-step b { color: var(--ink); font-weight: 600; }
+.nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; }
 .mode { margin: 0; }
 .linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .notes { color: var(--ink-2); font-size: 14px; display: grid; gap: 6px; max-width: 75ch; }
@@ -105,8 +110,9 @@ a { color: var(--adam); }
 <main class="wrap">
   <header>
     <p class="eyebrow">Wang et al., ICLR 2026 · biography QA</p>
-    <h1>Rare-Fact Recall</h1>
-    <p class="lede">Two copies of the same small model, one trained with Adam and one with Muon, memorised six facts about each of 4,096 synthetic people. A few people appear thousands of times in the training data; half of them appear only once per epoch. Pick a person and ask both models.</p>
+    <h1><span class="simple-only">Which university did Lowonond attend?</span><span class="full-only">Rare-Fact Recall</span></h1>
+    <p class="lede simple-only">Let’s finish with the question from the beginning. These are our real small models, running in the browser.</p>
+    <p class="lede full-only">Two copies of the same small model, one trained with Adam and one with Muon, memorised six facts about each of 4,096 synthetic people. A few people appear thousands of times in the training data; half of them appear only once per epoch. Pick a person and ask both models.</p>
   </header>
 
   <section class="picker" aria-label="Pick a person">
@@ -135,6 +141,11 @@ a { color: var(--adam); }
     </div>
   </section>
   <p class="status" id="status" role="status">Loading the two models (about 23 MB)…</p>
+
+  <section class="narration simple-only" id="narration" aria-label="What this person shows" aria-live="polite" hidden>
+    <p class="nar-step" id="narStep"></p>
+    <p class="nar-text" id="narText"></p>
+  </section>
 
   <section class="card" id="result" hidden>
     <div class="person">
@@ -168,7 +179,7 @@ a { color: var(--adam); }
       <li>Model: GPT with 4 layers, width 256, 4.5M parameters. Data: 4,096 people in 13 frequency groups; group g has 2<sup>g−1</sup> people, each seen 2<sup>12−g</sup> times per epoch.</li>
       <li>Both models: seed 0, checkpoint at step 10,000, batch 64. Adam learning rate 5e-4; Muon 0.002 on the hidden matrices, Adam 5e-4 on embeddings, output head and norms.</li>
       <li>The models run in your browser. Answers are greedy and match the Python code exactly (checked on 24 answers).</li>
-      <li>Code and results: the course repository. Paper: <a href="https://arxiv.org/abs/2509.26030" target="_blank" rel="noopener">arXiv:2509.26030</a>. One-layer simulation: <a href="../">Tail-End Memory Simulator</a>.</li>
+      <li>Code and results: the course repository. Paper: <a href="https://arxiv.org/abs/2509.26030" target="_blank" rel="noopener">arXiv:2509.26030</a>. One-layer simulation: <a href="../">One-Layer Memory Simulator</a>.</li>
     </ul>
   </section>
   <p class="mode"><button type="button" class="linkbtn" id="modeBtn">Show all settings</button></p>
@@ -211,9 +222,11 @@ a { color: var(--adam); }
     $("pname").textContent = p[0];
     $("pgroup").textContent = `group ${g} · seen ${copies === 1 ? "once" : copies.toLocaleString("en-US") + " times"} per epoch`;
     let rows = "", sa = 0, sm = 0;
+    const said = { adam: [], muon: [] };
     D.attrs.forEach((_, a) => {
       const truth = p[a + 1], ra = ask(models.adam, pid, a), rm = ask(models.muon, pid, a);
       sa += ra === truth; sm += rm === truth;
+      said.adam.push(ra); said.muon.push(rm);
       rows += `<tr><td class="q">${QUESTION_TEXT[a].replace("{name}", "…")}</td><td class="truth">${pretty(truth)}</td>` +
         `<td>${cell(ra, truth)}</td><td>${cell(rm, truth)}</td></tr>`;
     });
@@ -226,12 +239,41 @@ a { color: var(--adam); }
     let better = 0, worse = 0;
     for (const i of members) { const d = D.scores.muon[i] - D.scores.adam[i]; if (d > 0) better++; else if (d < 0) worse++; }
     const mean = (k) => (members.reduce((s, i) => s + D.scores[k][i], 0) / members.length).toFixed(2);
+    const share = (k) => `${Math.round(100 * k / members.length)}%`;
+    narrate(p, said, sa, sm, g === M ? { n: members.length, better: share(better), worse: share(worse) } : null);
     $("groupLine").textContent = members.length === 1
       ? `This person is the only one in group ${g}.`
+      : document.body.classList.contains("simple") && g === M
+      ? `Across all ${members.length.toLocaleString("en-US")} rarest people, Muon gets more answers right for ${share(better)} of them and fewer for ${share(worse)}.`
       : `Across all ${members.length.toLocaleString("en-US")} people in group ${g}: Muon gets more answers right than Adam for ` +
         `${pct(better, members.length)} of them, the same number for ${pct(members.length - better - worse, members.length)}, ` +
         `fewer for ${pct(worse, members.length)}. Average exact answers: Adam ${mean("adam")} / 6, Muon ${mean("muon")} / 6.`;
     drawChart(g);
+  }
+
+  // The talk's script for each person. Answers and counts come from the two models on this page.
+  const WORD = ["zero", "one", "two", "three", "four", "five", "six"];
+  const STEPS = ["Lowonond Shaistetun Stadoko", "Trocoumun Gaigith Bawusha", "Prizios Cheamopear Wiothairin"];
+  function narrate(p, said, sa, sm, rare) {
+    const step = STEPS.indexOf(p[0]), U = D.attrs.indexOf("university");
+    let text;
+    if (step === 0) {
+      const mu = pretty(said.muon[U]), ad = pretty(said.adam[U]);
+      text = `Which university did Lowonond attend? Muon says ${mu}, which is ${said.muon[U] === p[U + 1] ? "right" : "wrong"}. ` +
+        `Adam says ${ad.replace(/ University$/, "")}. Over all six of his facts, Muon gets ${WORD[sm]} and Adam ${WORD[sa]}.`;
+    } else if (step === 1 && rare) {
+      text = `Another rare person: Muon gets ${sm === 6 ? "all six" : WORD[sm]}, Adam only ${WORD[sa]}. But one person proves nothing. ` +
+        `Across all ${rare.n.toLocaleString("en-US")} rarest people, Muon gets more answers right for ${rare.better} of them and fewer for ${rare.worse}.`;
+    } else if (step === 2) {
+      text = `And Adam sometimes wins. Here Adam gets ${WORD[sa]}, Muon ${WORD[sm]}. That is why we report group averages. ` +
+        "This is consistent with the simulator: Muon pushes rare and frequent facts by similar amounts, so rare facts like Lowonond’s " +
+        "are not drowned out. We did not measure that push inside the Transformer; what we measured is that rare facts were learned sooner.";
+    } else {
+      text = `Muon gets ${sm} of 6 answers right, Adam ${sa} of 6.`;
+    }
+    $("narStep").innerHTML = step >= 0 ? `<b>Step ${step + 1} of 3</b> · ${p[0]}` : `<b>${p[0]}</b>`;
+    $("narText").textContent = text;
+    $("narration").hidden = false;
   }
 
   function drawChart(hiGroup) {
@@ -287,6 +329,7 @@ a { color: var(--adam); }
   function setMode(simple) {
     document.body.classList.toggle("simple", simple);
     $("modeBtn").textContent = simple ? "Show all settings" : "Show the simple view";
+    if (models && current !== null) show(current);
   }
   $("modeBtn").addEventListener("click", () => setMode(!document.body.classList.contains("simple")));
   setMode(!/[?&]full\b/.test(location.search));
