@@ -117,6 +117,10 @@ body.simple { font-size: 17px; }
 .peak { font-size: 14px; color: var(--ink-2); }
 .peak b { font-family: var(--f-mono); font-size: 20px; font-weight: 500; color: var(--ink); }
 .simple .panel-head { flex-direction: column; align-items: flex-start; gap: 2px; }
+.narration { display: grid; gap: 6px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.nar-step { font-size: 14px; color: var(--muted); }
+.nar-step b { color: var(--ink); font-weight: 600; }
+.nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; }
 .mode { margin: 0; }
 .linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ctl); color: var(--ctl-ink); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: 6px; max-width: 260px; font-family: var(--f-body); }
@@ -135,7 +139,7 @@ body.simple { font-size: 17px; }
   <header>
     <p class="eyebrow">Wang et al., ICLR 2026 · Section 5 simulation</p>
     <h1>One-Layer Memory Simulator</h1>
-    <p class="lede simple-only">45 facts, and 9 frequent ones get 80% of the training data. Each panel is one optimizer, and each bar is one fact, frequent ones on the left and rare ones on the right. A bar’s height is how well that fact is remembered, measured when all three optimizers have reached the same average loss. The number on each panel is the largest recall gap during training: the best-remembered fact minus the worst. Smaller is better; 0 means every fact is remembered equally well.</p>
+    <p class="lede simple-only">This is the same one-layer memory from the last slide, running in the browser. There are 45 facts, and 9 frequent ones get 80% of the training data. Each panel is one optimizer, and each bar is one fact, frequent ones on the left and rare ones on the right. A bar’s height is how well that fact is remembered, measured when all three optimizers have reached the same average loss. The number on each panel is the largest recall gap during training: the best-remembered fact minus the worst. Smaller is better; zero means every fact is remembered equally well.</p>
     <p class="lede full-only">A one-layer associative memory learns 45 facts: it maps 45 question embeddings to 45 answer embeddings. Nine frequent facts get most of the training data. The panels show how well gradient descent, Adam and Muon remember each fact once all three have reached the same average loss.</p>
   </header>
 
@@ -166,6 +170,11 @@ body.simple { font-size: 17px; }
         <button type="button" id="muon-ns5" data-v="ns5" aria-pressed="false">5-step Newton–Schulz</button>
       </div>
     </div>
+  </section>
+
+  <section class="narration simple-only" aria-label="What this step shows" aria-live="polite">
+    <p class="nar-step" id="narStep"></p>
+    <p class="nar-text" id="narText"></p>
   </section>
 
   <section class="stage" aria-label="Simulation">
@@ -538,6 +547,38 @@ body.simple { font-size: 17px; }
     }
     $("summaryBody").innerHTML = body;
     renderGapChart(Lt);
+    narrate();
+  }
+
+  // The talk's script for each step. Numbers come from the runs on screen.
+  const LABEL = {
+    embed: { decoupled: "On the axes", coupled: "Rotated" },
+    layout: { grouped: "Grouped", scattered: "Scattered" },
+    muon: { exact: "Exact (theory)", ns5: "5-step Newton–Schulz" },
+  };
+  function narrate() {
+    const peak = k => Math.max(...runs[k].gap);
+    const g = k => peak(k) < 0.005 ? "zero" : fmt(peak(k));
+    const gd = summarize(stateAt(runs.gd, lossAt(progress)).pc, cfg);
+    const key = `${settings.embed}/${settings.layout}/${settings.muon}`;
+    const steps = {
+      "decoupled/grouped/exact": ["Step 1 of 4", "Embeddings: On the axes, Frequent facts: Grouped, Muon orthogonalization: Exact (theory)",
+        `We start with the embeddings on the axes, the case we just derived. Gradient descent has learned the frequent facts, about ${Math.round(gd.head * 10) * 10}%, but the rare ones are near zero; its largest gap is ${g("gd")}. Muon keeps every fact at about the same level, with a gap of ${g("muon")}. Adam is balanced too, with a gap of ${g("adam")}, as the derivation predicted.`],
+      "coupled/grouped/exact": ["Step 2 of 4", "Embeddings → Rotated",
+        `Now I rotate the embeddings. Gradient descent and Muon do not change at all, because their steps rotate with the gradient. Adam’s gap opens to about ${g("adam")}.`],
+      "coupled/scattered/exact": ["Step 3 of 4", "Frequent facts → Scattered",
+        `The rotation mixes the facts in small groups of three. So far the frequent facts sat together in their own groups. Now I scatter them, so every frequent fact shares a group with rare ones. Adam’s gap jumps to ${g("adam")}, almost as bad as gradient descent’s ${g("gd")}, while Muon still does not change.`],
+      "coupled/scattered/ns5": ["Step 4 of 4", "Muon orthogonalization → 5-step Newton–Schulz",
+        `So far Muon used the exact orthogonalization from the theory, but in training we use five Newton–Schulz steps. With them, Muon is only approximately balanced: its gap rises to about ${g("muon")}, still far below gradient descent’s ${g("gd")}. We noticed this ourselves. So that is the mechanism. Now, does it show up in a real Transformer?`],
+    };
+    let [n, what, text] = steps[key] || [];
+    if (!n || Math.abs(settings.alpha - 0.8) > 1e-9) {
+      n = "Your settings";
+      what = `Embeddings: ${LABEL.embed[settings.embed]}, Frequent facts: ${LABEL.layout[settings.layout]}, Muon orthogonalization: ${LABEL.muon[settings.muon]}`;
+      text = `Largest recall gap: gradient descent ${g("gd")}, Adam ${g("adam")}, Muon ${g("muon")}. The talk goes On the axes, then Rotated, then Scattered, then 5-step Newton–Schulz.`;
+    }
+    $("narStep").innerHTML = `<b>${n}</b> · ${what}`;
+    $("narText").textContent = text;
   }
 
   function setProgress(s) { progress = s; $("progress").value = Math.round(s * 1000); render(); }
