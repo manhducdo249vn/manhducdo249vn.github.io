@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tail-End Memory Simulator</title>
+<title>One-Layer Memory Simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -116,6 +116,7 @@ body.simple { font-size: 17px; }
 .simple .panel-head h3 { font-size: 19px; }
 .peak { font-size: 14px; color: var(--ink-2); }
 .peak b { font-family: var(--f-mono); font-size: 20px; font-weight: 500; color: var(--ink); }
+.simple .panel-head { flex-direction: column; align-items: flex-start; gap: 2px; }
 .mode { margin: 0; }
 .linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ctl); color: var(--ctl-ink); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: 6px; max-width: 260px; font-family: var(--f-body); }
@@ -133,28 +134,28 @@ body.simple { font-size: 17px; }
 <main class="wrap">
   <header>
     <p class="eyebrow">Wang et al., ICLR 2026 · Section 5 simulation</p>
-    <h1>Tail-End Memory Simulator</h1>
-    <p class="lede simple-only">45 facts, and 9 of them get 80% of the training data. Each bar shows how well one fact is remembered, when GD, Adam and Muon have reached the same average loss. The number on each panel is the largest gap between the best- and worst-remembered fact during training.</p>
-    <p class="lede full-only">A one-layer associative memory learns to map 45 input embeddings to 45 output embeddings. Nine classes get most of the training data. The panels show how well GD, Adam and Muon remember each class once all three have reached the same average loss.</p>
+    <h1>One-Layer Memory Simulator</h1>
+    <p class="lede simple-only">45 facts, and 9 frequent ones get 80% of the training data. Each panel is one optimizer, and each bar is one fact, frequent ones on the left and rare ones on the right. A bar’s height is how well that fact is remembered, measured when all three optimizers have reached the same average loss. The number on each panel is the largest recall gap during training: the best-remembered fact minus the worst. Smaller is better; 0 means every fact is remembered equally well.</p>
+    <p class="lede full-only">A one-layer associative memory learns 45 facts: it maps 45 question embeddings to 45 answer embeddings. Nine frequent facts get most of the training data. The panels show how well gradient descent, Adam and Muon remember each fact once all three have reached the same average loss.</p>
   </header>
 
   <section class="controls" aria-label="Settings">
     <div class="ctl full-only">
-      <label class="ctl-label" for="alpha"><span>Class imbalance α</span><span class="num" id="alphaOut">80%</span></label>
+      <label class="ctl-label" for="alpha"><span>Fact imbalance α</span><span class="num" id="alphaOut">80%</span></label>
       <input type="range" id="alpha" min="20" max="95" step="5" value="80" aria-describedby="alphaHelp">
-      <span class="status" id="alphaHelp">Share of examples in the 9 frequent classes</span>
+      <span class="status" id="alphaHelp">Share of training data in the 9 frequent facts</span>
     </div>
     <div class="ctl">
       <span class="ctl-label">Embeddings</span>
       <div class="seg" role="group" aria-label="Embeddings" id="segEmbed">
-        <button type="button" id="embed-decoupled" data-v="decoupled" aria-pressed="true">Decoupled (identity)</button>
-        <button type="button" id="embed-coupled" data-v="coupled" aria-pressed="false">Coupled (rotated)</button>
+        <button type="button" id="embed-decoupled" data-v="decoupled" aria-pressed="true">On the axes</button>
+        <button type="button" id="embed-coupled" data-v="coupled" aria-pressed="false">Rotated</button>
       </div>
     </div>
     <div class="ctl">
-      <span class="ctl-label">Frequent classes</span>
-      <div class="seg" role="group" aria-label="Frequent classes" id="segLayout">
-        <button type="button" id="layout-grouped" data-v="grouped" aria-pressed="true">Grouped (paper)</button>
+      <span class="ctl-label">Frequent facts</span>
+      <div class="seg" role="group" aria-label="Frequent facts" id="segLayout">
+        <button type="button" id="layout-grouped" data-v="grouped" aria-pressed="true">Grouped</button>
         <button type="button" id="layout-scattered" data-v="scattered" aria-pressed="false">Scattered</button>
       </div>
     </div>
@@ -177,7 +178,7 @@ body.simple { font-size: 17px; }
 
     <div class="table-wrap full-only">
       <table class="summary" aria-label="Summary at the current loss">
-        <thead><tr><th scope="col">Optimizer</th><th scope="col">Frequent classes, avg p(correct)</th><th scope="col">Rare classes, avg p(correct)</th><th scope="col">Gap Δ (best − worst class)</th></tr></thead>
+        <thead><tr><th scope="col">Optimizer</th><th scope="col">Frequent facts, avg p(correct)</th><th scope="col">Rare facts, avg p(correct)</th><th scope="col">Recall gap (best − worst fact)</th></tr></thead>
         <tbody id="summaryBody"></tbody>
       </table>
     </div>
@@ -186,16 +187,16 @@ body.simple { font-size: 17px; }
 
     <figure class="chart full-only">
       <div class="chart-head">
-        <h2>Gap between the best and worst remembered class</h2>
+        <h2>Recall gap: best-remembered fact minus the worst</h2>
         <div class="legend" id="legend"></div>
       </div>
-      <svg id="gapChart" viewBox="0 0 640 250" role="img" aria-label="Gap Δ versus average loss for each optimizer"></svg>
-      <figcaption>Δ(W) = largest minus smallest p(correct) across classes. Lower means more balanced. Training moves to the right. Click the chart to jump to that loss.</figcaption>
+      <svg id="gapChart" viewBox="0 0 640 250" role="img" aria-label="Recall gap versus average loss for each optimizer"></svg>
+      <figcaption>Recall gap = largest minus smallest p(correct) across facts. Smaller is better; 0 means every fact is remembered equally well. Training moves to the right. Click the chart to jump to that loss.</figcaption>
     </figure>
 
     <div class="theorem full-only">
       <h3>One-step check, Theorem 5.3</h3>
-      <p class="status" style="color:var(--ink-2)">From W = 0, take one step with the step size at which the best class first reaches 95%. Probability of the worst class at that point:</p>
+      <p class="status" style="color:var(--ink-2)">From W = 0, take one step with the step size at which the best fact first reaches 95%. Probability of the worst fact at that point:</p>
       <div class="theorem-row" id="theoremRow"></div>
     </div>
   </section>
@@ -204,25 +205,25 @@ body.simple { font-size: 17px; }
     <section>
       <h2>Things to try</h2>
       <ol>
-        <li>Switch Embeddings to Coupled. GD and Muon do not change at all; Adam does. Rotating the embeddings rotates the gradient. Orthogonalization commutes with rotations, sign() does not.</li>
-        <li>With Coupled embeddings, set Frequent classes to Scattered. Adam becomes almost as unbalanced as GD.</li>
-        <li>Switch Muon to 5-step Newton–Schulz, the version used in practice. It is less balanced than exact orthogonalization, but far more balanced than GD.</li>
-        <li>Move α down to 20%. Every class is now equally frequent, and GD becomes balanced too: its imbalance comes only from the class frequencies.</li>
+        <li>Switch Embeddings to Rotated. Gradient descent and Muon do not change at all; Adam does. Rotating the embeddings rotates the gradient. Orthogonalization commutes with rotations, sign() does not.</li>
+        <li>With rotated embeddings, set Frequent facts to Scattered. The rotation mixes facts in groups of three, so every frequent fact now shares a group with rare ones. Adam becomes almost as unbalanced as gradient descent.</li>
+        <li>Switch Muon to 5-step Newton–Schulz, the version used in practice. It is less balanced than exact orthogonalization, but far more balanced than gradient descent.</li>
+        <li>Move α down to 20%. Every fact is now equally frequent, and gradient descent becomes balanced too: its imbalance comes only from the fact frequencies.</li>
       </ol>
     </section>
     <section>
       <h2>Why it happens</h2>
-      <p>At W = 0 with decoupled embeddings, the gradient has a closed form:</p>
-      <div class="math">G = (1/K)·1πᵀ − diag(π)</div>
+      <p>At W = 0 with the embeddings on the axes, the gradient has a closed form, where p<sub>k</sub> is how often fact k appears and K is the number of facts:</p>
+      <div class="math">G = (1/K)·1pᵀ − diag(p)</div>
       <ul>
-        <li>GD steps along −G, which moves class k in proportion to its frequency π<sub>k</sub>. Rare classes lag.</li>
-        <li>Adam (sign-GD) steps along sign(−G) = 2I − J. Every class gets the same push, but only in this coordinate system.</li>
-        <li>Muon steps along the orthogonal factor of −G, which is close to I − J/K. Every class gets the same push in any coordinate system.</li>
+        <li>Gradient descent steps along −G, which moves fact k in proportion to its frequency p<sub>k</sub>. Rare facts lag.</li>
+        <li>Adam, simplified to the sign of the gradient, steps along sign(−G) = 2I − J, where I is the identity and J the all-ones matrix. Every fact gets the same push, but only in this coordinate system.</li>
+        <li>Muon steps along the orthogonal factor of −G, which is close to I − J/K. Every fact gets the same push in any coordinate system.</li>
       </ul>
     </section>
     <section>
       <h2>Setup</h2>
-      <p>Section 5 and Appendix D of Wang et al., <a href="https://arxiv.org/abs/2509.26030" target="_blank" rel="noopener">Muon Outperforms Adam in Tail-End Associative Memory Learning</a> (ICLR 2026). K = 45 instead of 999, β = 0.2, W₀ = 0, orthonormal embeddings, and the paper's 3×3 rotation blocks for the coupled case. Adam is sign-GD (β₁ = β₂ = 0) and Muon has no momentum, as in the paper. Every update is rescaled to the same Frobenius norm, so the optimizers differ only in direction, and classes are compared at equal average loss rather than at equal step.</p>
+      <p>Section 5 and Appendix D of Wang et al., <a href="https://arxiv.org/abs/2509.26030" target="_blank" rel="noopener">Muon Outperforms Adam in Tail-End Associative Memory Learning</a> (ICLR 2026). K = 45 instead of 999, β = 0.2, W₀ = 0, orthonormal embeddings, and the paper's 3×3 rotation blocks for the rotated case. Adam is the sign of the gradient (β₁ = β₂ = 0) and Muon has no momentum, as in the paper. Every update is rescaled to the same Frobenius norm, so the optimizers differ only in direction, and facts are compared at equal average loss rather than at equal step.</p>
       <p>To see the same effect in trained Transformers, try the <a href="qa/">QA demo</a>: a 4.5M-parameter model trained with Adam and one trained with Muon answer questions about rare and frequent people.</p>
     </section>
   </div>
@@ -237,8 +238,8 @@ body.simple { font-size: 17px; }
   const L0 = Math.log(K);
   const N_HEAD = Math.round(BETA * K);
   const OPTS = [
-    { key: "gd", name: "GD", color: "var(--gd)" },
-    { key: "adam", name: "Adam (sign-GD)", color: "var(--adam)" },
+    { key: "gd", name: "Gradient descent", color: "var(--gd)" },
+    { key: "adam", name: "Adam (sign of the gradient)", color: "var(--adam)" },
     { key: "muon", name: "Muon", color: "var(--muon)" },
   ];
   const settings = { alpha: 0.8, embed: "decoupled", layout: "grouped", muon: "exact" };
@@ -443,7 +444,7 @@ body.simple { font-size: 17px; }
       const fig = document.createElement("figure");
       fig.className = "panel";
       fig.innerHTML = `<div class="panel-head"><h3><span class="sw" style="background:${o.color}"></span>${o.name}</h3><span class="num full-only" id="ph-${o.key}"></span><span class="peak simple-only" id="pk-${o.key}"></span></div>
-        <svg id="bars-${o.key}" viewBox="0 0 360 168" role="img" aria-label="${o.name}: probability of the correct answer for each class"></svg>`;
+        <svg id="bars-${o.key}" viewBox="0 0 360 168" role="img" aria-label="${o.name}: probability of the correct answer for each fact"></svg>`;
       host.appendChild(fig);
     }
   }
@@ -462,9 +463,9 @@ body.simple { font-size: 17px; }
     c.order.forEach((k, i) => { s += `<path d="${barPath(xOf(i), base, bw, pc[k] * (base - top), 2)}" fill="${o.color}"/>`; });
     const headMid = (xOf(0) + xOf(N_HEAD - 1) + bw) / 2, tailMid = (xOf(N_HEAD) + xOf(c.n - 1) + bw) / 2;
     const pctHead = Math.round(settings.alpha * 100);
-    s += `<text class="lbl" x="${headMid}" y="${base + 16}" text-anchor="middle">${N_HEAD} frequent</text>`;
+    s += `<text class="lbl" x="${headMid}" y="${base + 16}" text-anchor="middle">${N_HEAD} frequent facts</text>`;
     s += `<text x="${headMid}" y="${base + 29}" text-anchor="middle">${pctHead}% of data</text>`;
-    s += `<text class="lbl" x="${tailMid}" y="${base + 16}" text-anchor="middle">${c.n - N_HEAD} rare classes</text>`;
+    s += `<text class="lbl" x="${tailMid}" y="${base + 16}" text-anchor="middle">${c.n - N_HEAD} rare facts</text>`;
     s += `<text x="${tailMid}" y="${base + 29}" text-anchor="middle">${100 - pctHead}% of data</text>`;
     c.order.forEach((k, i) => { s += `<rect x="${xOf(i) - 1}" y="${top}" width="${bw + 2}" height="${base - top}" fill="transparent" data-k="${k}"/>`; });
     svg.innerHTML = s;
@@ -472,7 +473,7 @@ body.simple { font-size: 17px; }
       const k = ev.target.getAttribute && ev.target.getAttribute("data-k");
       if (k === null || k === undefined) { hideTip(); return; }
       const kk = +k;
-      showTip(`${o.name} · class ${kk + 1} · ${c.isHead[kk] ? "frequent" : "rare"}<br>p(correct) <span class="num">${fmt(pc[kk], 3)}</span>`, ev);
+      showTip(`${o.name} · fact ${kk + 1} · ${c.isHead[kk] ? "frequent" : "rare"}<br>p(correct) <span class="num">${fmt(pc[kk], 3)}</span>`, ev);
     };
     svg.onpointerleave = hideTip;
   }
@@ -493,7 +494,7 @@ body.simple { font-size: 17px; }
       s += `<text x="${xOf(L)}" y="${top + ph + 16}" text-anchor="middle">${L}</text>`;
     }
     s += `<text class="lbl" x="${left + pw / 2}" y="${H - 4}" text-anchor="middle">average loss (log scale)</text>`;
-    s += `<text class="lbl" x="12" y="${top + ph / 2}" text-anchor="middle" transform="rotate(-90 12 ${top + ph / 2})">gap Δ</text>`;
+    s += `<text class="lbl" x="12" y="${top + ph / 2}" text-anchor="middle" transform="rotate(-90 12 ${top + ph / 2})">recall gap</text>`;
     for (const o of OPTS) {
       const h = runs[o.key];
       let d = "";
@@ -531,8 +532,8 @@ body.simple { font-size: 17px; }
     for (const o of OPTS) {
       const st = stateAt(runs[o.key], Lt), sm = summarize(st.pc, cfg);
       body += `<tr><td><span class="sw" style="background:${o.color}"></span>${o.name}</td><td>${fmt(sm.head)}</td><td>${fmt(sm.tail)}</td><td>${fmt(sm.gap)}</td></tr>`;
-      $("ph-" + o.key).textContent = `gap ${fmt(sm.gap)}`;
-      $("pk-" + o.key).innerHTML = `largest gap <b>${fmt(Math.max(...runs[o.key].gap))}</b>`;
+      $("ph-" + o.key).textContent = `recall gap ${fmt(sm.gap)}`;
+      $("pk-" + o.key).innerHTML = `largest recall gap <b>${fmt(Math.max(...runs[o.key].gap))}</b>`;
       renderBars(o, st.pc, cfg);
     }
     $("summaryBody").innerHTML = body;
