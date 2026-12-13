@@ -563,7 +563,7 @@ body.simple { font-size: 17px; }
     const key = `${settings.embed}/${settings.layout}/${settings.muon}`;
     const steps = {
       "decoupled/grouped/exact": ["Step 1 of 4", "Embeddings: On the axes, Frequent facts: Grouped, Muon orthogonalization: Exact (theory)",
-        `We start with the embeddings on the axes, the case we just derived. Gradient descent has learned the frequent facts, about ${Math.round(gd.head * 10) * 10}%, but the rare ones are near zero; its largest gap is ${g("gd")}. Muon keeps every fact at about the same level, with a gap of ${g("muon")}. Adam is balanced too, with a gap of ${g("adam")}, as the derivation predicted.`],
+        `We start with the embeddings on the axes, the left column of the last slide. Gradient descent has learned the frequent facts, about ${Math.round(gd.head * 10) * 10}%, but the rare ones are near zero; its largest gap is ${g("gd")}. Muon keeps every fact at about the same level, with a gap of ${g("muon")}. Adam is balanced too, with a gap of ${g("adam")}, as the last slide showed.`],
       "coupled/grouped/exact": ["Step 2 of 4", "Embeddings → Rotated",
         `Now I rotate the embeddings. Gradient descent and Muon do not change at all, because their steps rotate with the gradient. Adam’s gap opens to about ${g("adam")}.`],
       "coupled/scattered/exact": ["Step 3 of 4", "Frequent facts → Scattered",

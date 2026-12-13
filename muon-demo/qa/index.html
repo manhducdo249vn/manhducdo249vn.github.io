@@ -111,7 +111,7 @@ a { color: var(--adam); }
   <header>
     <p class="eyebrow">Wang et al., ICLR 2026 · biography QA</p>
     <h1><span class="simple-only">Which university did Lowonond attend?</span><span class="full-only">Rare-Fact Recall</span></h1>
-    <p class="lede simple-only">Let’s finish with the question from the beginning. These are our real small models, running in the browser.</p>
+    <p class="lede simple-only">Here is the question from the beginning. These are our real small models, from the same training seed, running in the browser. This time we check the entire answer, so a correct month with an incorrect year would count as a mistake.</p>
     <p class="lede full-only">Two copies of the same small model, one trained with Adam and one with Muon, memorised six facts about each of 4,096 synthetic people. A few people appear thousands of times in the training data; half of them appear only once per epoch. Pick a person and ask both models.</p>
   </header>
 
@@ -263,7 +263,7 @@ a { color: var(--adam); }
         `Adam says ${ad.replace(/ University$/, "")}. Over all six of his facts, Muon gets ${WORD[sm]} and Adam ${WORD[sa]}.`;
     } else if (step === 1 && rare) {
       text = `Another rare person: Muon gets ${sm === 6 ? "all six" : WORD[sm]}, Adam only ${WORD[sa]}. But one person proves nothing. ` +
-        `Across all ${rare.n.toLocaleString("en-US")} rarest people, Muon gets more answers right for ${rare.better} of them and fewer for ${rare.worse}.`;
+        `Across all ${rare.n.toLocaleString("en-US")} rarest people, Muon gets more answers right for ${rare.better} of them and fewer for ${rare.worse}. The rest are ties.`;
     } else if (step === 2) {
       text = `And Adam sometimes wins. Here Adam gets ${WORD[sa]}, Muon ${WORD[sm]}. That is why we report group averages. ` +
         "This is consistent with the simulator: Muon pushes rare and frequent facts by similar amounts, so rare facts like Lowonond’s " +
