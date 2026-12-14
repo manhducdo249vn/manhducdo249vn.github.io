@@ -139,7 +139,7 @@ body.simple { font-size: 17px; }
   <header>
     <p class="eyebrow">Wang et al., ICLR 2026 · Section 5 simulation</p>
     <h1>One-Layer Memory Simulator</h1>
-    <p class="lede simple-only">This is the same one-layer memory from the last slide, running in the browser. There are 45 facts, and 9 frequent ones get 80% of the training data. Each panel is one optimizer, and each bar is one fact, frequent ones on the left and rare ones on the right. A bar’s height is how well that fact is remembered, measured when all three optimizers have reached the same average loss. The number on each panel is the largest recall gap during training: the best-remembered fact minus the worst. Smaller is better; zero means every fact is remembered equally well.</p>
+    <p class="lede simple-only">This is the same one-layer memory from the last slide, running in the browser: 45 facts, 9 frequent ones with 80% of the training data. Each bar shows how well one fact is remembered, with all three optimizers at the same average loss. The number on each panel is the largest recall gap during training: the best-remembered fact minus the worst. Smaller is better.</p>
     <p class="lede full-only">A one-layer associative memory learns 45 facts: it maps 45 question embeddings to 45 answer embeddings. Nine frequent facts get most of the training data. The panels show how well gradient descent, Adam and Muon remember each fact once all three have reached the same average loss.</p>
   </header>
 
