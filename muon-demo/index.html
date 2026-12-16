@@ -670,14 +670,14 @@ body.simple { font-size: 17px; }
     rafId = requestAnimationFrame(tick);
   });
 
-  // Step player: walks through the talk's four steps, one every STEP_MS.
+  // Step player: walks through the talk's four steps. HOLD[i] = time on step i + 1; step 3 needs the longest explanation.
   const STEPS = [
     { embed: "decoupled", layout: "grouped", muon: "exact" },
     { embed: "coupled", layout: "grouped", muon: "exact" },
     { embed: "coupled", layout: "scattered", muon: "exact" },
     { embed: "coupled", layout: "scattered", muon: "ns5" },
   ];
-  const STEP_MS = 5000, SEG = { embed: "segEmbed", layout: "segLayout", muon: "segMuon" };
+  const HOLD = [5000, 5000, 12000], SEG = { embed: "segEmbed", layout: "segLayout", muon: "segMuon" };
   let stepTimer = 0, stepPlaying = false;
   function applyStep(i) {
     settings.alpha = 0.8; $("alpha").value = 80; $("alphaOut").textContent = "80%";
@@ -696,10 +696,10 @@ body.simple { font-size: 17px; }
     stepPlaying = true; $("stepPlay").textContent = "Pause";
     const next = () => {
       applyStep(++i);
-      if (i < STEPS.length - 1) stepTimer = setTimeout(next, STEP_MS);
+      if (i < STEPS.length - 1) stepTimer = setTimeout(next, HOLD[i]);
       else stopSteps("Replay steps 1 → 4");
     };
-    stepTimer = setTimeout(next, i === cur ? 1500 : STEP_MS);   // already on screen: move on soon
+    stepTimer = setTimeout(next, i === cur ? 1500 : HOLD[i]);   // already on screen: move on soon
   });
 
   // Simple view (default): only what the talk uses. "?full" or the button shows everything.
