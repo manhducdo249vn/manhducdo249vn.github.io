@@ -125,7 +125,9 @@ body.simple { font-size: 17px; }
 .narration { display: grid; gap: 6px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .nar-step { font-size: 14px; color: var(--muted); }
 .nar-step b { color: var(--ink); font-weight: 600; }
-.nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; min-height: 3.1em; }   /* two lines, so the panels do not jump between steps */
+.nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; min-height: 3.1em; }
+.nar-why { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 86ch; padding-top: 8px; border-top: 1px solid var(--line); }
+.nar-why b { color: var(--ink); font-weight: 600; }   /* two lines, so the panels do not jump between steps */
 .mode { margin: 0; }
 .linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ctl); color: var(--ctl-ink); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: 6px; max-width: 260px; font-family: var(--f-body); }
@@ -180,6 +182,7 @@ body.simple { font-size: 17px; }
   <section class="narration simple-only" aria-label="What this step shows" aria-live="polite">
     <div class="nar-head"><p class="nar-step" id="narStep"></p><button type="button" class="btn" id="stepPlay">Play steps 1 → 4</button></div>
     <p class="nar-text" id="narText"></p>
+    <p class="nar-why" id="narWhy" hidden></p>
   </section>
 
   <section class="stage" aria-label="Simulation">
@@ -580,19 +583,23 @@ body.simple { font-size: 17px; }
       "coupled/grouped/exact": ["Step 2 of 4", "Embeddings rotated: the paper’s 3×3 rotations",
         () => `Once we rotate the embeddings, Adam’s gap jumps to ${g("adam")}, while Muon stays at ${g("muon")}.`],
       "coupled/scattered/exact": ["Step 3 of 4", "Frequent facts scattered into the rare facts’ rotation groups",
-        () => `When frequent facts are scattered into the same rotation groups as rare ones, Adam’s gap rises sharply to ${g("adam")}, almost as skewed as gradient descent at ${g("gd")}, whereas ideal Muon remains at ${g("muon")}.`],
+        () => `When frequent facts are scattered into the same rotation groups as rare ones, Adam’s gap rises sharply to ${g("adam")}, almost as skewed as gradient descent at ${g("gd")}, whereas ideal Muon remains at ${g("muon")}.`,
+        "Grouped is a lucky case for Adam: each rotation only mixes facts of the same frequency. In a real model, frequent and rare facts share the same coordinates, which is the scattered case."],
       "coupled/scattered/ns5": ["Step 4 of 4", "Muon: 5-step Newton–Schulz instead of exact SVD",
         () => `Replacing exact SVD with practical 5-step Newton–Schulz raises Muon’s gap from ${exactMuon()} to ${g("muon")}, still dramatically better than Adam at ${g("adam")}.`],
     };
-    let [n, what, say] = steps[key] || [];
+    let [n, what, say, why] = steps[key] || [];
     let text = say && say();
     if (!n || Math.abs(settings.alpha - 0.8) > 1e-9) {
       n = "Your settings";
       what = `Embeddings: ${LABEL.embed[settings.embed]}, Frequent facts: ${LABEL.layout[settings.layout]}, Muon orthogonalization: ${LABEL.muon[settings.muon]}`;
+      why = "";
       text = `Largest recall gap: gradient descent ${g("gd")}, Adam ${g("adam")}, Muon ${g("muon")}. The talk goes on the axes, then embeddings rotated, then frequent facts scattered, then Muon with 5-step Newton–Schulz.`;
     }
     $("narStep").innerHTML = `<b>${n}</b> · ${what}`;
     $("narText").textContent = text;
+    $("narWhy").hidden = !why;
+    $("narWhy").innerHTML = why ? `<b>Why scatter?</b> ${why}` : "";
   }
 
   // A settings change morphs each bar from its old height to its new one, so the change is visible.
