@@ -584,7 +584,7 @@ body.simple { font-size: 17px; }
         () => `Once we rotate the embeddings, Adam’s gap jumps to ${g("adam")}, while Muon stays at ${g("muon")}.`],
       "coupled/scattered/exact": ["Step 3 of 4", "Frequent facts scattered into the rare facts’ rotation groups",
         () => `When frequent facts are scattered into the same rotation groups as rare ones, Adam’s gap rises sharply to ${g("adam")}, almost as skewed as gradient descent at ${g("gd")}, whereas ideal Muon remains at ${g("muon")}.`,
-        "Grouped is a lucky case for Adam: each rotation only mixes facts of the same frequency. In a real model, frequent and rare facts share the same coordinates, which is the scattered case."],
+        "So far, each rotation mixed only facts of the same frequency: frequent with frequent, rare with rare. A lucky case for Adam. In a real model, frequent and rare facts can share coordinates."],
       "coupled/scattered/ns5": ["Step 4 of 4", "Muon: 5-step Newton–Schulz instead of exact SVD",
         () => `Replacing exact SVD with practical 5-step Newton–Schulz raises Muon’s gap from ${exactMuon()} to ${g("muon")}, still dramatically better than Adam at ${g("adam")}.`],
     };
