@@ -127,7 +127,8 @@ body.simple { font-size: 17px; }
 .nar-step b { color: var(--ink); font-weight: 600; }
 .nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; min-height: 3.1em; }
 .nar-why { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 86ch; padding-bottom: 8px; border-bottom: 1px solid var(--line); }   /* bridge from step 2, shown before the step 3 text */
-.nar-why b { color: var(--ink); font-weight: 600; }   /* two lines, so the panels do not jump between steps */
+.nar-why b { color: var(--ink); font-weight: 600; }
+.nar-why b.lucky { background: var(--flash); padding: 1px 4px; border-radius: 3px; }   /* two lines, so the panels do not jump between steps */
 .mode { margin: 0; }
 .linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ctl); color: var(--ctl-ink); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: 6px; max-width: 260px; font-family: var(--f-body); }
@@ -584,7 +585,7 @@ body.simple { font-size: 17px; }
         () => `Once we rotate the embeddings, Adam’s gap jumps to ${g("adam")}, while Muon stays at ${g("muon")}.`],
       "coupled/scattered/exact": ["Step 3 of 4", "Frequent facts scattered into the rare facts’ rotation groups",
         () => `When frequent facts are scattered into the same rotation groups as rare ones, Adam’s gap rises sharply to ${g("adam")}, almost as skewed as gradient descent at ${g("gd")}, whereas ideal Muon remains at ${g("muon")}.`,
-        "So far, each rotation mixed only facts of the same frequency: frequent with frequent, rare with rare. A lucky case for Adam. In a real model, frequent and rare facts can share coordinates."],
+        `So far, each rotation mixed only facts of the same frequency: frequent with frequent, rare with rare. <b class="lucky">That was just a lucky case for Adam.</b> In a real model, frequent and rare facts can share coordinates.`],
       "coupled/scattered/ns5": ["Step 4 of 4", "Muon: 5-step Newton–Schulz instead of exact SVD",
         () => `Replacing exact SVD with practical 5-step Newton–Schulz raises Muon’s gap from ${exactMuon()} to ${g("muon")}, still dramatically better than Adam at ${g("adam")}.`],
     };
