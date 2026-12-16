@@ -139,7 +139,7 @@ body.simple { font-size: 17px; }
   <header>
     <p class="eyebrow">Wang et al., ICLR 2026 · Section 5 simulation</p>
     <h1>One-Layer Memory Simulator</h1>
-    <p class="lede simple-only">This is the same one-layer memory from the last slide, running in the browser: 45 facts, 9 frequent ones with 80% of the training data. Each bar shows how well one fact is remembered, with all three optimizers at the same average loss. The number on each panel is the largest recall gap during training: the best-remembered fact minus the worst. Smaller is better.</p>
+    <p class="lede simple-only">The same one-layer memory as on the slides, running live: 45 facts, 9 frequent ones with 80% of the training data. Each bar is one fact’s recall, the probability of the correct answer, with all three optimizers at the same average loss. The number on each panel is the largest recall gap: the best-remembered fact minus the worst, at its peak during training. Zero means perfect balance.</p>
     <p class="lede full-only">A one-layer associative memory learns 45 facts: it maps 45 question embeddings to 45 answer embeddings. Nine frequent facts get most of the training data. The panels show how well gradient descent, Adam and Muon remember each fact once all three have reached the same average loss.</p>
   </header>
 
@@ -561,21 +561,24 @@ body.simple { font-size: 17px; }
     const g = k => peak(k) < 0.005 ? "zero" : fmt(peak(k));
     const gd = summarize(stateAt(runs.gd, lossAt(progress)).pc, cfg);
     const key = `${settings.embed}/${settings.layout}/${settings.muon}`;
+    // Step 4 compares against exact Muon, which is no longer on screen.
+    const exactMuon = () => fmt(cfg.exactMuonGap ??= Math.max(...simulate("muon", { ...cfg, muon: "exact" }).gap));
     const steps = {
-      "decoupled/grouped/exact": ["Step 1 of 4", "Embeddings: On the axes, Frequent facts: Grouped, Muon orthogonalization: Exact (theory)",
-        `We start on the axes: gradient descent’s largest gap is ${g("gd")}, while Adam and Muon stay near zero, at ${fmt(peak("adam"))} and ${fmt(peak("muon"))}.`],
-      "coupled/grouped/exact": ["Step 2 of 4", "Embeddings → Rotated",
-        `Now I rotate the embeddings. Gradient descent and Muon do not change at all, because their steps rotate with the gradient. Adam’s gap opens to about ${g("adam")}.`],
-      "coupled/scattered/exact": ["Step 3 of 4", "Frequent facts → Scattered",
-        `The rotation mixes the facts in small groups of three. So far the frequent facts sat together in their own groups. Now I scatter them, so every frequent fact shares a group with rare ones. Adam’s gap jumps to ${g("adam")}, almost as bad as gradient descent’s ${g("gd")}, while Muon still does not change.`],
-      "coupled/scattered/ns5": ["Step 4 of 4", "Muon orthogonalization → 5-step Newton–Schulz",
-        `So far Muon used the exact orthogonalization from the theory, but in training we use five Newton–Schulz steps. With them, Muon is only approximately balanced: its gap rises to about ${g("muon")}, still far below gradient descent’s ${g("gd")}. We noticed this ourselves. So that is the mechanism. Now, does it show up in a real Transformer?`],
+      "decoupled/grouped/exact": ["Step 1 of 4", "On the axes: each coordinate belongs to one fact",
+        () => `On the axes, both Adam at ${fmt(peak("adam"))} and Muon at ${fmt(peak("muon"))} achieve near-perfect balance. Gradient descent’s gap is ${g("gd")}, and it stays there in every step.`],
+      "coupled/grouped/exact": ["Step 2 of 4", "Embeddings rotated: the paper’s 3×3 rotations",
+        () => `Once we rotate the embeddings, Adam’s gap jumps to ${g("adam")}, while Muon stays at ${g("muon")}.`],
+      "coupled/scattered/exact": ["Step 3 of 4", "Frequent facts scattered into the rare facts’ rotation groups",
+        () => `When frequent facts are scattered into the same rotation groups as rare ones, Adam’s gap rises sharply to ${g("adam")}, almost as skewed as gradient descent at ${g("gd")}, whereas ideal Muon remains at ${g("muon")}.`],
+      "coupled/scattered/ns5": ["Step 4 of 4", "Muon: 5-step Newton–Schulz instead of exact SVD",
+        () => `Replacing exact SVD with practical 5-step Newton–Schulz raises Muon’s gap from ${exactMuon()} to ${g("muon")}, still dramatically better than Adam at ${g("adam")}.`],
     };
-    let [n, what, text] = steps[key] || [];
+    let [n, what, say] = steps[key] || [];
+    let text = say && say();
     if (!n || Math.abs(settings.alpha - 0.8) > 1e-9) {
       n = "Your settings";
       what = `Embeddings: ${LABEL.embed[settings.embed]}, Frequent facts: ${LABEL.layout[settings.layout]}, Muon orthogonalization: ${LABEL.muon[settings.muon]}`;
-      text = `Largest recall gap: gradient descent ${g("gd")}, Adam ${g("adam")}, Muon ${g("muon")}. The talk goes On the axes, then Rotated, then Scattered, then 5-step Newton–Schulz.`;
+      text = `Largest recall gap: gradient descent ${g("gd")}, Adam ${g("adam")}, Muon ${g("muon")}. The talk goes on the axes, then embeddings rotated, then frequent facts scattered, then Muon with 5-step Newton–Schulz.`;
     }
     $("narStep").innerHTML = `<b>${n}</b> · ${what}`;
     $("narText").textContent = text;
