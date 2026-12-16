@@ -116,6 +116,7 @@ body.simple { font-size: 17px; }
 .simple .panel-head h3 { font-size: 19px; }
 .peak { font-size: 14px; color: var(--ink-2); }
 .peak b { font-family: var(--f-mono); font-size: 20px; font-weight: 500; color: var(--ink); }
+.peak .now { font-family: var(--f-mono); font-size: 15px; color: var(--muted); margin-left: 4px; }
 .simple .panel-head { flex-direction: column; align-items: flex-start; gap: 2px; }
 .narration { display: grid; gap: 6px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .nar-step { font-size: 14px; color: var(--muted); }
@@ -178,7 +179,7 @@ body.simple { font-size: 17px; }
   </section>
 
   <section class="stage" aria-label="Simulation">
-    <div class="scrub full-only">
+    <div class="scrub">
       <button type="button" class="btn" id="play">Play</button>
       <input type="range" id="progress" min="0" max="1000" value="276" aria-label="Training progress, measured by average loss">
       <div class="readout"><div class="big" id="lossOut">1.00</div><div class="small">average loss</div></div>
@@ -253,6 +254,8 @@ body.simple { font-size: 17px; }
   ];
   const settings = { alpha: 0.8, embed: "decoupled", layout: "grouped", muon: "exact" };
   let runs = null, cfg = null, progress = 0.276, playing = false, rafId = 0;
+  let played = false;   // simple view: show the current gap only once training has been played or scrubbed
+  const isSimple = () => document.body.classList.contains("simple");
 
   // ---------- linear algebra on n×n row-major Float64Arrays ----------
   function mm(A, B, C, n) {            // C = A·B
@@ -542,7 +545,8 @@ body.simple { font-size: 17px; }
       const st = stateAt(runs[o.key], Lt), sm = summarize(st.pc, cfg);
       body += `<tr><td><span class="sw" style="background:${o.color}"></span>${o.name}</td><td>${fmt(sm.head)}</td><td>${fmt(sm.tail)}</td><td>${fmt(sm.gap)}</td></tr>`;
       $("ph-" + o.key).textContent = `recall gap ${fmt(sm.gap)}`;
-      $("pk-" + o.key).innerHTML = `largest recall gap <b>${fmt(Math.max(...runs[o.key].gap))}</b>`;
+      $("pk-" + o.key).innerHTML = `largest recall gap <b>${fmt(Math.max(...runs[o.key].gap))}</b>`
+        + (played ? `<span class="now">· now ${fmt(sm.gap)}</span>` : "");
       renderBars(o, st.pc, cfg);
     }
     $("summaryBody").innerHTML = body;
@@ -588,6 +592,7 @@ body.simple { font-size: 17px; }
 
   function recompute() {
     stop();
+    if (isSimple()) { progress = 0.276; played = false; $("progress").value = 276; }   // each demo step starts at average loss 1.0
     $("status").textContent = "Running the three optimizers…";
     setTimeout(() => {
       const t0 = performance.now();
@@ -619,13 +624,13 @@ body.simple { font-size: 17px; }
     $("alphaOut").textContent = ev.target.value + "%";
     clearTimeout(alphaTimer); alphaTimer = setTimeout(recompute, 200);
   });
-  $("progress").addEventListener("input", ev => { stop(); progress = +ev.target.value / 1000; render(); });
+  $("progress").addEventListener("input", ev => { stop(); played = true; progress = +ev.target.value / 1000; render(); });
 
   function stop() { playing = false; cancelAnimationFrame(rafId); $("play").textContent = "Play"; }
   $("play").addEventListener("click", () => {
     if (playing) { stop(); return; }
-    if (progress >= 0.999) progress = 0;
-    playing = true; $("play").textContent = "Pause";
+    if (progress >= 0.999 || (isSimple() && !played)) progress = 0;   // simple view plays the whole run
+    played = true; playing = true; $("play").textContent = "Pause";
     let last = performance.now();
     const tick = now => {
       if (!playing) return;
@@ -641,7 +646,7 @@ body.simple { font-size: 17px; }
   function setMode(simple) {
     document.body.classList.toggle("simple", simple);
     $("modeBtn").textContent = simple ? "Show all settings" : "Show the simple view";
-    if (simple && runs) { stop(); setProgress(0.276); }   // back to average loss 1.0
+    if (simple && runs) { stop(); played = false; setProgress(0.276); }   // back to average loss 1.0
   }
   $("modeBtn").addEventListener("click", () => setMode(!document.body.classList.contains("simple")));
   setMode(!/[?&]full\b/.test(location.search));
