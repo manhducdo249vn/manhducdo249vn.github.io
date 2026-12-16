@@ -24,6 +24,7 @@
   --gd: #1baf7a;
   --adam: #2a78d6;
   --muon: #eb6834;
+  --flash: #ffe58a;
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -33,7 +34,7 @@
     --bg: #101317; --surface: #1a1a19; --ink: #f1f3f7; --ink-2: #c2c7d1; --muted: #8a91a0;
     --grid: #2a2d33; --axis: #3d414a; --line: rgba(255, 255, 255, 0.12);
     --ctl: #dfe5f2; --ctl-ink: #11151c;
-    --gd: #199e70; --adam: #3987e5; --muon: #d95926;
+    --gd: #199e70; --adam: #3987e5; --muon: #d95926; --flash: #6b5a12;
     color-scheme: dark;
   }
 }
@@ -41,7 +42,7 @@
   --bg: #101317; --surface: #1a1a19; --ink: #f1f3f7; --ink-2: #c2c7d1; --muted: #8a91a0;
   --grid: #2a2d33; --axis: #3d414a; --line: rgba(255, 255, 255, 0.12);
   --ctl: #dfe5f2; --ctl-ink: #11151c;
-  --gd: #199e70; --adam: #3987e5; --muon: #d95926;
+  --gd: #199e70; --adam: #3987e5; --muon: #d95926; --flash: #6b5a12;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -115,13 +116,16 @@ body.simple { font-size: 17px; }
 .simple .ctl-label { font-size: 14px; }
 .simple .panel-head h3 { font-size: 19px; }
 .peak { font-size: 14px; color: var(--ink-2); }
-.peak b { font-family: var(--f-mono); font-size: 20px; font-weight: 500; color: var(--ink); }
-.peak .now { font-family: var(--f-mono); font-size: 15px; color: var(--muted); margin-left: 4px; }
+.peak b { font-family: var(--f-mono); font-size: 20px; font-weight: 500; color: var(--ink); padding: 0 3px; border-radius: 4px; }
+.peak b.changed { animation: flash 2s ease-out; }
+@keyframes flash { from { background: var(--flash); } to { background: transparent; } }
+.nar-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.nar-head .nar-step { margin: 0; }
 .simple .panel-head { flex-direction: column; align-items: flex-start; gap: 2px; }
 .narration { display: grid; gap: 6px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .nar-step { font-size: 14px; color: var(--muted); }
 .nar-step b { color: var(--ink); font-weight: 600; }
-.nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; }
+.nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; min-height: 3.1em; }   /* two lines, so the panels do not jump between steps */
 .mode { margin: 0; }
 .linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
 .tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ctl); color: var(--ctl-ink); font-size: 12px; line-height: 1.45; padding: 6px 9px; border-radius: 6px; max-width: 260px; font-family: var(--f-body); }
@@ -131,7 +135,7 @@ body.simple { font-size: 17px; }
   .scrub { grid-template-columns: auto 1fr; }
   .readout { grid-column: 1 / -1; text-align: left; }
 }
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } .peak b.changed { animation: none; } }
 </style>
 <style>[hidden]{display:none!important}body{margin:0}</style>
 </head>
@@ -174,12 +178,12 @@ body.simple { font-size: 17px; }
   </section>
 
   <section class="narration simple-only" aria-label="What this step shows" aria-live="polite">
-    <p class="nar-step" id="narStep"></p>
+    <div class="nar-head"><p class="nar-step" id="narStep"></p><button type="button" class="btn" id="stepPlay">Play steps 1 → 4</button></div>
     <p class="nar-text" id="narText"></p>
   </section>
 
   <section class="stage" aria-label="Simulation">
-    <div class="scrub">
+    <div class="scrub full-only">
       <button type="button" class="btn" id="play">Play</button>
       <input type="range" id="progress" min="0" max="1000" value="276" aria-label="Training progress, measured by average loss">
       <div class="readout"><div class="big" id="lossOut">1.00</div><div class="small">average loss</div></div>
@@ -254,8 +258,6 @@ body.simple { font-size: 17px; }
   ];
   const settings = { alpha: 0.8, embed: "decoupled", layout: "grouped", muon: "exact" };
   let runs = null, cfg = null, progress = 0.276, playing = false, rafId = 0;
-  let played = false;   // simple view: show the current gap only once training has been played or scrubbed
-  const isSimple = () => document.body.classList.contains("simple");
 
   // ---------- linear algebra on n×n row-major Float64Arrays ----------
   function mm(A, B, C, n) {            // C = A·B
@@ -473,6 +475,7 @@ body.simple { font-size: 17px; }
     }
     const xOf = i => left + i * slot + (i >= N_HEAD ? groupGap : 0) + (slot - bw) / 2;
     c.order.forEach((k, i) => { s += `<path d="${barPath(xOf(i), base, bw, pc[k] * (base - top), 2)}" fill="${o.color}"/>`; });
+    drawn[o.key] = c.order.map(k => pc[k]);   // heights in screen order
     const headMid = (xOf(0) + xOf(N_HEAD - 1) + bw) / 2, tailMid = (xOf(N_HEAD) + xOf(c.n - 1) + bw) / 2;
     const pctHead = Math.round(settings.alpha * 100);
     s += `<text class="lbl" x="${headMid}" y="${base + 16}" text-anchor="middle">${N_HEAD} frequent facts</text>`;
@@ -538,17 +541,21 @@ body.simple { font-size: 17px; }
 
   function render() {
     if (!runs) return;
-    const Lt = lossAt(progress);
+    const Lt = lossAt(progress), targets = [];
     $("lossOut").textContent = fmt(Lt);
     let body = "";
     for (const o of OPTS) {
       const st = stateAt(runs[o.key], Lt), sm = summarize(st.pc, cfg);
       body += `<tr><td><span class="sw" style="background:${o.color}"></span>${o.name}</td><td>${fmt(sm.head)}</td><td>${fmt(sm.tail)}</td><td>${fmt(sm.gap)}</td></tr>`;
       $("ph-" + o.key).textContent = `recall gap ${fmt(sm.gap)}`;
-      $("pk-" + o.key).innerHTML = `largest recall gap <b>${fmt(Math.max(...runs[o.key].gap))}</b>`
-        + (played ? `<span class="now">· now ${fmt(sm.gap)}</span>` : "");
-      renderBars(o, st.pc, cfg);
+      const pk = fmt(Math.max(...runs[o.key].gap)), changed = lastPeak[o.key] !== undefined && lastPeak[o.key] !== pk;
+      $("pk-" + o.key).innerHTML = `largest recall gap <b${changed ? ' class="changed"' : ""}>${pk}</b>`;
+      lastPeak[o.key] = pk;
+      if (morph && drawn[o.key]) targets.push([o, drawn[o.key], st.pc]);
+      else renderBars(o, st.pc, cfg);
     }
+    if (targets.length) morphBars(targets);
+    morph = false;
     $("summaryBody").innerHTML = body;
     renderGapChart(Lt);
     narrate();
@@ -588,17 +595,37 @@ body.simple { font-size: 17px; }
     $("narText").textContent = text;
   }
 
+  // A settings change morphs each bar from its old height to its new one, so the change is visible.
+  const drawn = {}, lastPeak = {};
+  let morph = false, morphId = 0;
+  function morphBars(targets) {
+    cancelAnimationFrame(morphId);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { for (const [o, , pc] of targets) renderBars(o, pc, cfg); return; }
+    const c = cfg, t0 = performance.now(), MS = 900;
+    const frame = now => {
+      if (c !== cfg) return;
+      const t = Math.min(1, (now - t0) / MS), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      for (const [o, from, pc] of targets) {
+        const mid = new Float64Array(c.n);
+        c.order.forEach((k, i) => { mid[k] = from[i] + (pc[k] - from[i]) * e; });
+        renderBars(o, t < 1 ? mid : pc, c);
+      }
+      if (t < 1) morphId = requestAnimationFrame(frame);
+    };
+    morphId = requestAnimationFrame(frame);
+  }
+
   function setProgress(s) { progress = s; $("progress").value = Math.round(s * 1000); render(); }
 
   function recompute() {
     stop();
-    if (isSimple()) { progress = 0.276; played = false; $("progress").value = 276; }   // each demo step starts at average loss 1.0
     $("status").textContent = "Running the three optimizers…";
     setTimeout(() => {
       const t0 = performance.now();
       cfg = buildConfig();
       runs = {};
       for (const o of OPTS) runs[o.key] = simulate(o.key, cfg);
+      morph = true;
       const steps = OPTS.map(o => `${o.name} ${runs[o.key].loss.length - 1}`).join(", ");
       $("theoremRow").innerHTML = OPTS.map(o =>
         `<span><span class="sw" style="background:${o.color}"></span>${o.name} <b>${fmt(oneStepWorst(o.key, cfg), 3)}</b></span>`).join("");
@@ -612,6 +639,7 @@ body.simple { font-size: 17px; }
     const g = $(groupId);
     g.addEventListener("click", ev => {
       const b = ev.target.closest("button"); if (!b) return;
+      stopSteps();
       settings[field] = b.dataset.v;
       g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
       recompute();
@@ -624,13 +652,13 @@ body.simple { font-size: 17px; }
     $("alphaOut").textContent = ev.target.value + "%";
     clearTimeout(alphaTimer); alphaTimer = setTimeout(recompute, 200);
   });
-  $("progress").addEventListener("input", ev => { stop(); played = true; progress = +ev.target.value / 1000; render(); });
+  $("progress").addEventListener("input", ev => { stop(); progress = +ev.target.value / 1000; render(); });
 
   function stop() { playing = false; cancelAnimationFrame(rafId); $("play").textContent = "Play"; }
   $("play").addEventListener("click", () => {
     if (playing) { stop(); return; }
-    if (progress >= 0.999 || (isSimple() && !played)) progress = 0;   // simple view plays the whole run
-    played = true; playing = true; $("play").textContent = "Pause";
+    if (progress >= 0.999) progress = 0;
+    playing = true; $("play").textContent = "Pause";
     let last = performance.now();
     const tick = now => {
       if (!playing) return;
@@ -642,11 +670,44 @@ body.simple { font-size: 17px; }
     rafId = requestAnimationFrame(tick);
   });
 
+  // Step player: walks through the talk's four steps, one every STEP_MS.
+  const STEPS = [
+    { embed: "decoupled", layout: "grouped", muon: "exact" },
+    { embed: "coupled", layout: "grouped", muon: "exact" },
+    { embed: "coupled", layout: "scattered", muon: "exact" },
+    { embed: "coupled", layout: "scattered", muon: "ns5" },
+  ];
+  const STEP_MS = 5000, SEG = { embed: "segEmbed", layout: "segLayout", muon: "segMuon" };
+  let stepTimer = 0, stepPlaying = false;
+  function applyStep(i) {
+    settings.alpha = 0.8; $("alpha").value = 80; $("alphaOut").textContent = "80%";
+    for (const f in SEG) {
+      settings[f] = STEPS[i][f];
+      $(SEG[f]).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === settings[f])));
+    }
+    recompute();
+  }
+  function stopSteps(label = "Play steps 1 → 4") { stepPlaying = false; clearTimeout(stepTimer); $("stepPlay").textContent = label; }
+  $("stepPlay").addEventListener("click", () => {
+    if (stepPlaying) { stopSteps(); return; }
+    const cur = STEPS.findIndex(x => x.embed === settings.embed && x.layout === settings.layout && x.muon === settings.muon);
+    let i = cur >= 0 && cur < STEPS.length - 1 && Math.abs(settings.alpha - 0.8) < 1e-9 ? cur : 0;
+    if (i !== cur) applyStep(i);
+    stepPlaying = true; $("stepPlay").textContent = "Pause";
+    const next = () => {
+      applyStep(++i);
+      if (i < STEPS.length - 1) stepTimer = setTimeout(next, STEP_MS);
+      else stopSteps("Replay steps 1 → 4");
+    };
+    stepTimer = setTimeout(next, i === cur ? 1500 : STEP_MS);   // already on screen: move on soon
+  });
+
   // Simple view (default): only what the talk uses. "?full" or the button shows everything.
   function setMode(simple) {
     document.body.classList.toggle("simple", simple);
     $("modeBtn").textContent = simple ? "Show all settings" : "Show the simple view";
-    if (simple && runs) { stop(); played = false; setProgress(0.276); }   // back to average loss 1.0
+    stopSteps();
+    if (simple && runs) { stop(); setProgress(0.276); }   // back to average loss 1.0
   }
   $("modeBtn").addEventListener("click", () => setMode(!document.body.classList.contains("simple")));
   setMode(!/[?&]full\b/.test(location.search));
