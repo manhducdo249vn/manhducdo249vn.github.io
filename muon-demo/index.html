@@ -126,7 +126,7 @@ body.simple { font-size: 17px; }
 .nar-step { font-size: 14px; color: var(--muted); }
 .nar-step b { color: var(--ink); font-weight: 600; }
 .nar-text { font-size: 18px; line-height: 1.55; color: var(--ink); max-width: 78ch; min-height: 3.1em; }
-.nar-why { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 86ch; padding-top: 8px; border-top: 1px solid var(--line); }
+.nar-why { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 86ch; padding-bottom: 8px; border-bottom: 1px solid var(--line); }   /* bridge from step 2, shown before the step 3 text */
 .nar-why b { color: var(--ink); font-weight: 600; }   /* two lines, so the panels do not jump between steps */
 .mode { margin: 0; }
 .linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--adam); text-decoration: underline; cursor: pointer; }
@@ -181,8 +181,8 @@ body.simple { font-size: 17px; }
 
   <section class="narration simple-only" aria-label="What this step shows" aria-live="polite">
     <div class="nar-head"><p class="nar-step" id="narStep"></p><button type="button" class="btn" id="stepPlay">Play steps 1 → 4</button></div>
-    <p class="nar-text" id="narText"></p>
     <p class="nar-why" id="narWhy" hidden></p>
+    <p class="nar-text" id="narText"></p>
   </section>
 
   <section class="stage" aria-label="Simulation">
